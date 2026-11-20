@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: malaab-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: node src/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: MONGODB_URI
+        sync: false
+      - key: CLIENT_ORIGIN
+        value: https://malaab-web-dev-project-2-kfc.vercel.app
+      - key: JWT_SECRET
+        sync: false
