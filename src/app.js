@@ -1,5 +1,7 @@
 import express from 'express'
 import cors from 'cors'
+import helmet from 'helmet'
+import { rateLimit } from 'express-rate-limit'
 import { config } from './config/env.js'
 import { AppError } from './utils/AppError.js'
 import logger from './middleware/logger.js'
@@ -12,6 +14,18 @@ import { errorHandler } from './middleware/errorHandler.js'
 export function createApp() {
   const app = express()
   app.disable('x-powered-by')
+  // Render sits behind a proxy, so rate limiting must see the client IP.
+  app.set('trust proxy', 1)
+  // Flat query strings only: no nested objects from ?field[$ne]=...
+  app.set('query parser', 'simple')
+
+  app.use(
+    helmet({
+      // The front end is on another origin; CORP must not block its fetches.
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+      frameguard: { action: 'deny' },
+    }),
+  )
 
   app.use(
     cors({
@@ -36,6 +50,19 @@ export function createApp() {
       time: new Date().toISOString(),
     })
   })
+
+  // Basic abuse protection on every route except health. Keven can add a
+  // stricter limiter on /api/auth/login when his auth routes land.
+  app.use(
+    '/api',
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      limit: 300,
+      standardHeaders: 'draft-7',
+      legacyHeaders: false,
+      handler: (_req, _res, next) => next(new AppError(429, 'Too many requests. Try again shortly.')),
+    }),
+  )
 
   app.use('/api', routes)
   app.use(notFound)

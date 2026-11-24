@@ -56,6 +56,28 @@ refreshes). For deployment, replace `MONGODB_URI` with the Atlas SRV string in
 both `.env` and the Render dashboard. `CLIENT_ORIGIN` must contain the exact
 origin the browser uses — `localhost` and `127.0.0.1` are different origins.
 
+## Security notes
+
+- `helmet()` sets `nosniff`, `X-Frame-Options: DENY`, HSTS, referrer policy and
+  others. CORP is set to `cross-origin` so the Vercel front end can fetch JSON.
+- CORS accepts only exact origins from `CLIENT_ORIGIN`; anything else gets a
+  JSON **403**. `localhost` and `127.0.0.1` are different origins — include both.
+- `express.json({ limit: '1mb' })` rejects oversized bodies with JSON **413**.
+- A rate limiter (300 requests / 15 min per IP) protects all routes except
+  `/api/health`; abuse receives JSON **429**. Keven should add a stricter one on
+  `/api/auth/login` when auth lands.
+- The query parser is flat (`simple`), so `?field[$ne]=…` cannot become an
+  operator object. User-supplied text used in a regex (the `area` filter) is
+  escaped to prevent ReDoS.
+- `x-powered-by` is disabled; errors never expose stack traces.
+- Secrets live only in `.env` / Render dashboard and are gitignored. Rotate the
+  Atlas password before final submission if it was shared in chat.
+
+**Not yet covered:** Keven's auth/JWT, Christian's ownership checks and
+Francois's house-rule routes do not exist yet. Their security cannot be
+certified until they are implemented and tested (especially the 403 test: user
+A modifying user B's record).
+
 ## Tests
 
 ```powershell

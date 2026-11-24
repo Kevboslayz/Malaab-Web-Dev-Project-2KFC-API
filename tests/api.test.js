@@ -28,6 +28,23 @@ test('malformed JSON becomes a JSON 400 with a helpful message', async () => {
   assert.match(res.body.message, /not valid JSON/)
 })
 
+test('security headers are present on API responses', async () => {
+  const res = await request(app).get('/api/health').expect(200)
+  assert.match(res.headers['x-content-type-options'] || '', /nosniff/)
+  assert.equal(res.headers['x-frame-options'], 'DENY')
+  assert.match(res.headers['cross-origin-resource-policy'] || '', /cross-origin/)
+})
+
+test('an oversized body is rejected as JSON 413, not an HTML page', async () => {
+  const res = await request(app)
+    .post('/api/games')
+    .set('Content-Type', 'application/json')
+    .send('x'.repeat(1_100_000))
+    .expect(413)
+  assert.match(res.headers['content-type'], /application\/json/)
+  assert.equal(res.body.status, 413)
+})
+
 test('an origin that is not allowed is rejected as JSON 403', async () => {
   const res = await request(app).get('/api/health').set('Origin', 'https://evil.example').expect(403)
   assert.equal(res.body.status, 403)
