@@ -41,6 +41,21 @@ Environment variables (**names only here — never commit values**):
 | `CLIENT_ORIGIN` | Comma-separated allowed front-end origins for CORS |
 | `JWT_SECRET` | Signs JWTs (used by Keven's auth routes) |
 
+## Local MongoDB vs Atlas
+
+MongoDB Server 9.0 is installed on this machine. A local instance is running on
+`127.0.0.1:27017` with data in `%LOCALAPPDATA%\Temp\malaab-mongo-data`, so you
+can develop without Atlas:
+
+```powershell
+MONGODB_URI=mongodb://127.0.0.1:27017/malaab
+```
+
+`mongosh` and the Atlas CLI are also installed (open a **new terminal** so PATH
+refreshes). For deployment, replace `MONGODB_URI` with the Atlas SRV string in
+both `.env` and the Render dashboard. `CLIENT_ORIGIN` must contain the exact
+origin the browser uses — `localhost` and `127.0.0.1` are different origins.
+
 ## Tests
 
 ```powershell
