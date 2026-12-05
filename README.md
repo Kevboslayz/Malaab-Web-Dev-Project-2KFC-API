@@ -39,7 +39,8 @@ Environment variables (**names only here — never commit values**):
 | `PORT` | Port to listen on (Render supplies its own) |
 | `MONGODB_URI` | MongoDB Atlas connection string |
 | `CLIENT_ORIGIN` | Comma-separated allowed front-end origins for CORS |
-| `JWT_SECRET` | Signs JWTs (used by Keven's auth routes) |
+| `JWT_SECRET` | Signs and verifies sign-in tokens (JWTs). Any long random string; changing it signs everyone out |
+| `SEED_PASSWORD` | Optional. Password given to every seeded user by `npm run seed` (default `malaab2026`) |
 
 ## Local MongoDB vs Atlas
 
@@ -99,3 +100,61 @@ Each member adds tests for their own endpoints.
 
 All failures use the same JSON shape and these codes: 400 validation, 401
 unauthenticated, 403 not allowed, 404 not found, 409 conflict, 500 unexpected.
+
+## Accounts and authentication (Keven Abi Frem's slice)
+
+Files: `src/models/User.js`, `src/middleware/auth.js`, `src/routes/auth.js`,
+`src/routes/me.js`, `src/utils/tokens.js`, `src/utils/validateUser.js`,
+`src/data/users.js`, the users part of `src/scripts/seed.js`, `tests/auth.test.js`.
+
+- **Passwords** are hashed with **bcrypt** (cost 12) before they are stored, in
+  the `passwordHash` field. The field is `select: false`, so it is left out of
+  every query unless login asks for it, and it is stripped from every response.
+- **Login** returns a **JWT** signed with `JWT_SECRET`. It holds only the user's
+  id (`sub`) and expires after **7 days**.
+- **`requireAuth`** (`src/middleware/auth.js`) protects routes. It reads
+  `Authorization: Bearer <token>`, verifies the token, loads the user from the
+  database and sets **`req.user`**. Missing, forged or expired token, or a
+  deleted account → **401**.
+- **401 vs 403.** `requireAuth` only answers *who are you* (401). Whether that
+  user may change a record is decided in the route that owns the record, by
+  loading it and comparing its owner with `req.user._id` (403).
+- **Using it in another route:**
+
+  ```js
+  import { requireAuth } from '../middleware/auth.js'
+  router.post('/', requireAuth, asyncHandler(async (req, res) => {
+    // req.user._id is the signed-in user — never trust an id from req.body
+  }))
+  ```
+
+### Auth endpoints
+
+Every error has the shared shape `{ "status": 400, "message": "…", "details": { "field": "message" } }`.
+
+| Method | Path | Token | Request body | Success | Errors |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/auth/register` | no | `{ name, email, password, preferredSports, phone? }` — `email` must end in `@lau.edu`, `password` 8–72 characters, `name` first and last, `preferredSports` an array or comma-separated string | **201** `{ token, user }` | 400 invalid fields (`details` per field) · 409 email already used |
+| POST | `/api/auth/login` | no | `{ email, password }` | **200** `{ token, user }` | 400 missing field · 401 email and password do not match (same message for both) · 429 more than 10 attempts in 15 min |
+| GET | `/api/me` | yes | — | **200** `user` | 401 |
+| PATCH | `/api/me` | yes | any of `{ name, phone, preferredSports }` | **200** `user` | 400 invalid field, or `email`/`password` sent · 401 |
+| DELETE | `/api/me` | yes | — | **204** | 401 · 409 still organising an upcoming game or still in a game/queue |
+| GET | `/api/me/signups` | yes | — | **200** array of `{ _id, status, signedUpAt, queuePosition, game: { _id, sport, level, startsAt, durationMinutes, status, venue { _id, name, area }, organiser { _id, name } } }` | 401 |
+
+`user` is `{ _id, name, email, phone, preferredSports, createdAt }` — never the hash.
+`queuePosition` is `null` for a confirmed place and 1, 2, 3… for a waitlisted one;
+it is computed from arrival order, never stored.
+
+### The `users` collection
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `_id` | String | `u1`…`u19` for seeded users, `u<ObjectId>` for new accounts |
+| `name` | String | required |
+| `email` | String | required, **unique**, lowercased, must end in `@lau.edu` |
+| `phone` | String | optional |
+| `preferredSports` | [String] | at least one |
+| `passwordHash` | String | bcrypt hash, `select: false` |
+| `createdAt`, `updatedAt` | Date | added by Mongoose |
+
+Relationships: `games.organiserId` → `users._id`, `signups.playerId` → `users._id`.
