@@ -1,84 +1,212 @@
 # Malaab API — Phase 2 back end
 
-REST API for the Malaab pickup-games app (CSC443 Topic 07, team 2KFC).
-Express + MongoDB Atlas/Mongoose. Deployed on Render free web service.
+**Course:** CSC443 Web Programming · Fall 2026 · Section 31 · Topic 07
+**Team:** 2KFC · **Brief reference:** `CSC443-F26 · T07 · rev A`
 
-**Team plan:** see [`PHASE2-PLAN.md`](./PHASE2-PLAN.md).
+REST API for the Malaab pickup-games app. Built with **Node.js + Express**,
+**MongoDB Atlas + Mongoose**, **bcrypt** password hashes and **JWT** sessions.
+Deployed on the Render free web service. This is the server underneath the
+React front end in `Malaab-Web-Dev-Project-2KFC`.
 
-## What is implemented here (Kevin Assi's slice)
+**Live API:** <https://malaab-api.onrender.com> (use `/api/health` or `/api/games` — there is no page at `/`)
+**Live front end:** <https://malaab-web-dev-project-2-kfc.vercel.app>
+**Front-end repo:** <https://github.com/Kevboslayz/Malaab-Web-Dev-Project-2KFC>
+**Team plan:** [`PHASE2-PLAN.md`](./PHASE2-PLAN.md)
 
-- Express bootstrap with `express.json()`, request logging (`morgan`), CORS and
-  a **single error handler** that always answers with
-  `{ "status": <number>, "message": "…", "details": … }` — never HTML, never a
-  stack trace.
-- MongoDB connection via Mongoose; `Venue` and `Game` schemas with the same
-  string IDs as Phase 1 (`v1`, `g5`, …) so front-end URLs keep working.
-- Public read routes: `GET /api/health`, `GET /api/venues`,
-  `GET /api/venues/:id`, `GET /api/games`, `GET /api/games/:id`.
-- Authenticated game write routes: `POST /api/games`, `PATCH /api/games/:id`,
-  and `DELETE /api/games/:id`, with server-side organiser ownership checks.
-- Idempotent seed script for venues and games (migrated from Phase 1 mock data).
+## Team → files (Phase 2)
 
-Authentication and game writes are mounted in `src/routes/index.js`. Signup
-routes and the house rule are owned by Francois.
+| Member | Back end (this repo) | Front end |
+| --- | --- | --- |
+| Kevin Assi | `src/app.js`, `src/server.js`, `src/config/`, `src/middleware/` (`logger`, `notFound`, `errorHandler`), `src/utils/` (`AppError`, `asyncHandler`, `rosterStats`), `src/models/Venue.js`, `src/models/Game.js`, `src/routes/venues.js`, `src/routes/games.js`, `src/data/venues.js`, `src/data/games.js`, `src/data/signups.js`, `src/scripts/seed.js`, `tests/api.test.js`, `render.yaml` | `src/api/public.ts`, `src/hooks/usePublicGames.ts`, `src/components/ApiGameCard.tsx`, `src/components/AsyncState.tsx`, `src/pages/Home.tsx`, `src/pages/Browse.tsx` |
+| Keven Abi Frem | `src/models/User.js`, `src/middleware/auth.js`, `src/routes/auth.js`, `src/routes/me.js`, `src/utils/tokens.js`, `src/utils/validateUser.js`, `src/data/users.js`, `tests/auth.test.js` | `src/pages/Auth.tsx`, `src/pages/Playing.tsx`, `src/context/AuthContext.tsx`, `src/api/client.ts` |
+| Christian Nehman | `src/routes/gameWrites.js`, `src/middleware/requireGameOwner.js`, `tests/gameWrites.test.js` | `src/pages/CreateGame.tsx`, `src/pages/Organising.tsx` |
+| Francois Seif | `src/models/Signup.js`, `src/routes/signups.js`, `tests/signups.test.js` (house rule) | `src/pages/GameDetail.tsx`, `src/pages/Venue.tsx`, `src/components/ApiRoster.tsx` |
 
-## Run locally
+Every member commits their own work from their own GitHub account.
+
+## How to run the whole thing locally
+
+You need Node.js 22 LTS (20.19+ works), npm 10+, Git, and a MongoDB Atlas
+cluster. A local MongoDB also works for development.
+
+### 1. Clone and configure the API
 
 ```powershell
 git clone https://github.com/Kevboslayz/Malaab-Web-Dev-Project-2KFC-API.git
 cd Malaab-Web-Dev-Project-2KFC-API
 npm install
-Copy-Item .env.example .env   # then fill in the values
-npm run seed                  # needs MONGODB_URI
-npm run dev                   # http://localhost:4000/api/health
+Copy-Item .env.example .env     # then fill in the values
+npm run seed                    # loads venues, games, users and 54 signups
+npm run dev                     # http://localhost:4000/api/health
 ```
 
-Environment variables (**names only here — never commit values**):
-
-| Name | Purpose |
-| --- | --- |
-| `PORT` | Port to listen on (Render supplies its own) |
-| `MONGODB_URI` | MongoDB Atlas connection string |
-| `CLIENT_ORIGIN` | Comma-separated allowed front-end origins for CORS |
-| `JWT_SECRET` | Signs and verifies sign-in tokens (JWTs). Any long random string; changing it signs everyone out |
-| `SEED_PASSWORD` | Optional. Password given to every seeded user by `npm run seed` (default `malaab2026`) |
-
-## Local MongoDB vs Atlas
-
-MongoDB Server 9.0 is installed on this machine. A local instance is running on
-`127.0.0.1:27017` with data in `%LOCALAPPDATA%\Temp\malaab-mongo-data`, so you
-can develop without Atlas:
+### 2. Clone and configure the front end — in a second terminal
 
 ```powershell
-MONGODB_URI=mongodb://127.0.0.1:27017/malaab
+git clone https://github.com/Kevboslayz/Malaab-Web-Dev-Project-2KFC.git
+cd Malaab-Web-Dev-Project-2KFC
+npm install
+Copy-Item .env.example .env.local
+# set VITE_API_URL=http://127.0.0.1:4000 in .env.local
+npx vite --host 127.0.0.1 --port 5173
 ```
 
-`mongosh` and the Atlas CLI are also installed (open a **new terminal** so PATH
-refreshes). For deployment, replace `MONGODB_URI` with the Atlas SRV string in
-both `.env` and the Render dashboard. `CLIENT_ORIGIN` must contain the exact
-origin the browser uses — `localhost` and `127.0.0.1` are different origins.
+Open <http://127.0.0.1:5173/>. Both origins must be allowed by the API's
+`CLIENT_ORIGIN`.
 
-## Security notes
+### Environment variables (names only — never commit values)
 
-- `helmet()` sets `nosniff`, `X-Frame-Options: DENY`, HSTS, referrer policy and
-  others. CORP is set to `cross-origin` so the Vercel front end can fetch JSON.
-- CORS accepts only exact origins from `CLIENT_ORIGIN`; anything else gets a
-  JSON **403**. `localhost` and `127.0.0.1` are different origins — include both.
-- `express.json({ limit: '1mb' })` rejects oversized bodies with JSON **413**.
-- A rate limiter (300 requests / 15 min per IP) protects all routes except
-  `/api/health`; abuse receives JSON **429**. Keven should add a stricter one on
-  `/api/auth/login` when auth lands.
-- The query parser is flat (`simple`), so `?field[$ne]=…` cannot become an
-  operator object. User-supplied text used in a regex (the `area` filter) is
-  escaped to prevent ReDoS.
-- `x-powered-by` is disabled; errors never expose stack traces.
-- Secrets live only in `.env` / Render dashboard and are gitignored. Rotate the
-  Atlas password before final submission if it was shared in chat.
+| Name | Where | What it is for |
+| --- | --- | --- |
+| `PORT` | API `.env` / Render | Port to listen on; Render injects its own |
+| `MONGODB_URI` | API `.env` / Render | MongoDB Atlas SRV connection string (or local `mongodb://127.0.0.1:27017/malaab`) |
+| `CLIENT_ORIGIN` | API `.env` / Render | Comma-separated exact browser origins allowed by CORS |
+| `JWT_SECRET` | API `.env` / Render | Signs and verifies JWTs; changing it signs everyone out |
+| `SEED_PASSWORD` | API `.env` (optional) | Password given to seeded users by `npm run seed`; default `malaab2026` |
+| `VITE_API_URL` | front-end `.env.local` / Vercel Config variable | API origin the browser calls; baked into the build at build time |
 
-**Not yet covered:** Francois's signup routes and house rule are not included
-in this slice. The game write routes are covered by authentication and
-ownership tests, including a 403 when a different user tries to edit or cancel
-someone else's game.
+`.env`, `.env.*` and `.env.local` are gitignored and excluded from Vercel
+uploads. Secrets live only in local env files and the Render/Vercel dashboards.
+
+## Full API documentation
+
+All URLs are relative to `https://malaab-api.onrender.com`. All errors use one
+JSON shape and these codes:
+
+```json
+{ "status": 403, "message": "Only the organiser can change this game", "details": { "field": "message" } }
+```
+
+`400` validation · `401` missing/invalid/expired token · `403` not allowed ·
+`404` not found · `409` conflict · `413` body too large · `429` rate limited ·
+`500` unexpected. No HTML, no stack traces.
+
+**Authentication:** send `Authorization: Bearer <jwt>`. "Yes" means the route
+calls `requireAuth`; "owner" means the route additionally loads the record and
+compares its owner with `req.user._id`.
+
+### Public reads
+
+| Method | Path | Token | Request | Success | Errors |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/health` | no | — | `200 { status, service, uptimeSeconds, time }` | — |
+| GET | `/api/venues` | no | `?sport=`, `?area=` (case-insensitive, escaped) | `200 [Venue]` | — |
+| GET | `/api/venues/:id` | no | — | `200 Venue` | 404 |
+| GET | `/api/games` | no | `?q=`, `?sport=`, `?level=`, `?when=tonight\|next7\|weekend`, `?venueId=` | `200 [GameCard]` — only open games; each includes `venue`, `organiser`, `confirmed`, `waiting`, `spotsLeft` | — |
+| GET | `/api/games/:id` | no | — | `200 GameCard + confirmedRoster[] + waitlist[]` (queue `position` derived) | 404 |
+| GET | `/api/games/:id/signups` | no | — | `200 { confirmed[], waiting[], spotsLeft }`; positions derived from `signedUpAt` | 404 |
+
+### Accounts and session
+
+| Method | Path | Token | Request body | Success | Errors |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/auth/register` | no | `{ name, email, password, preferredSports, phone? }` — `email` must end in `@lau.edu`; `password` 8–72 chars; `name` needs first and last | `201 { token, user }` | 400 per-field `details`, 409 email used |
+| POST | `/api/auth/login` | no | `{ email, password }` | `200 { token, user }` | 400 missing field, 401 wrong details (same message for both), 429 after 10 tries / 15 min |
+| GET | `/api/me` | yes | — | `200 user` | 401 |
+| PATCH | `/api/me` | yes | any of `{ name, phone, preferredSports }` | `200 user` | 400 if `email`/`password` sent or field invalid, 401 |
+| DELETE | `/api/me` | yes | — | `204` | 401, 409 if still organising an upcoming game or in a game/queue |
+| GET | `/api/me/signups` | yes | — | `200 [{ _id, status, signedUpAt, queuePosition, game }]` | 401 |
+
+`user` is `{ _id, name, email, phone, preferredSports, createdAt }` — never a
+hash. `queuePosition` is `null` when confirmed and 1, 2, 3… when waitlisted.
+
+### Game writes
+
+| Method | Path | Token | Request body | Success | Errors |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/games` | yes | `{ venueId, level, startsAt, durationMinutes?, playersNeeded, costPerPlayer, notes? }` | `201 GameCard`; organiser and `open` status set by server, sport derived from venue, organiser added as a confirmed signup | 400 invalid/past/capacity, 401, 404 venue |
+| PATCH | `/api/games/:id` | yes, owner | any editable field above | `200 GameCard` | 400, 401, 403 other organiser, 404, 409 limit below confirmed roster |
+| DELETE | `/api/games/:id` | yes, owner | — | `204`; sets `status: cancelled` (record retained) | 401, 403, 404, 409 played game |
+
+### Signups and the house rule
+
+| Method | Path | Token | Request | Success | Errors |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/signups/games/:id` | yes | — | `201 signup` — `confirmed` while a spot remains, otherwise `waitlisted` with derived position | 400 game not open, 401, 404, 409 duplicate |
+| POST | `/api/games/:id/signups` | yes | — | same as above (client-compatible alias) | same |
+| DELETE | `/api/signups/games/:id/me` | yes | — | `200 { cancelled, promoted }` | 401, 404 |
+| DELETE | `/api/signups/games/:id/:userId` | yes, organiser | — | `200 { cancelled, promoted }` — organiser removes a player | 401, 403, 404 |
+| DELETE | `/api/signups/:id` | yes, owner or organiser | — | `200 { cancelled, promoted }` | 401, 403, 404 |
+
+Cancelling a **confirmed** signup promotes the earliest waitlisted player
+(sorted by `signedUpAt`) to `confirmed` in the same request. Confirmed signups
+never exceed `playersNeeded`. Queue positions are computed, never stored.
+
+## Database schema and relationships
+
+All collections use **string `_id`s** matching the Phase 1 ids (`v1`, `g5`,
+`u1`, `s_…`) so existing front-end URLs keep working.
+
+```
+users ──1───────< games.organiserId      (one organiser has many games)
+  │                    │
+  │                    └──1──< signups.gameId   (one game has many signups)
+  └──1───────< signups.playerId          (one player has many signups)
+
+venues ──1───────< games.venueId          (one venue hosts many games)
+```
+
+| Collection | Fields | Notes |
+| --- | --- | --- |
+| `users` | `_id` String, `name`, `email` (unique, lowercased, `@lau.edu`), `phone`, `preferredSports [String]`, `passwordHash` (`select: false`), `createdAt`, `updatedAt` | bcrypt hash only; `toJSON` strips the hash |
+| `venues` | `_id`, `name`, `area`, `sport` enum, `maxPlayers`, `surface`, `floodlights`, `pricePerHour`, `format`, `amenities [String]`, `hours`, `pitches` | Reference data — no create/update/delete routes |
+| `games` | `_id`, `venueId` → venues, `organiserId` → users, `sport`, `level`, `startsAt`, `durationMinutes`, `playersNeeded`, `costPerPlayer`, `notes`, `status` enum, timestamps | `status` = open / cancelled / played |
+| `signups` | `_id`, `gameId` → games, `playerId` → users, `status` enum, `signedUpAt`, timestamps | `status` = confirmed / waitlisted / cancelled; **no stored position or spots count** |
+
+Indexes: unique `users.email`; `games` on `startsAt + status`; `signups` on
+`gameId + status + signedUpAt` and `gameId + playerId`.
+
+`spotsLeft` and queue positions are derived in `src/utils/rosterStats.js` and
+`src/routes/signups.js` from `signups`. They are never written to a game or
+signup document.
+
+## Security
+
+- `helmet()` — `nosniff`, `X-Frame-Options: DENY`, HSTS, referrer policy; CORP
+  set to `cross-origin` so the Vercel client can fetch JSON.
+- CORS allows only exact origins from `CLIENT_ORIGIN`; others get JSON 403.
+- `express.json({ limit: '1mb' })` → JSON 413 for oversized bodies.
+- Rate limits: 300 requests / 15 min globally (health excluded), 10 sign-ins /
+  15 min on login.
+- Flat query parser and escaped regex input prevent nested-operator injection
+  and ReDoS.
+- bcrypt cost 12, `select: false`, dummy hash for unknown emails (timing),
+  JWT with only `sub`, 7-day expiry, server-side ownership checks (403).
+- No secrets in git. Error handler never returns a stack trace.
+
+## Significant problems and how they were solved
+
+1. **Deep links returned 404 on Vercel.** The SPA rewrite needed the canonical
+   `/(.*)` → `/index.html` form, and `cleanUrls: true` silently stripped `.html`
+   from the destination. Removed `cleanUrls`; deep links now refresh correctly.
+2. **`VITE_API_URL` never reached the browser.** It was first named
+   `VITEAPIURL` and added as a private Config variable. Vite only injects
+   `VITE_`-prefixed variables at build time, so it must be a Config environment
+   variable named exactly `VITE_API_URL`, followed by a rebuild without cache.
+3. **CSP blocked the API.** `connect-src 'self'` refused cross-origin calls;
+   added the deployed Render origin to `connect-src` in `vercel.json`.
+4. **CORS would not allow the browser.** `localhost` and `127.0.0.1` are
+   different origins; both are now listed in `CLIENT_ORIGIN`. Disallowed origins
+   get JSON 403.
+5. **Signup routes trusted client ids.** An early version fell back to reading
+   the user id from `Bearer <id>` or `req.body.playerId`, which anyone could
+   forge. Replaced with `requireAuth` and `req.user._id` on every route.
+6. **Queue position was stored.** It is now derived from `signedUpAt` ordering,
+   so promotion shifts everyone automatically and the rule cannot be bypassed.
+7. **Client and API paths disagreed** (`/api/games/:id/signups` vs
+   `/api/signups/games/:id`). Added aliases so both paths work.
+8. **Organiser check failed after population.** `organiserId` became an object
+   via `populate`, so `"[object Object]" !== userId`. The client now reads
+   `organiserId._id` when it is an object.
+9. **Seeded dates went stale.** Seed timestamps are relative to the day
+   `npm run seed` runs; reseed before a demonstration.
+10. **Merge conflict in `src/routes/index.js`.** Francois's branch was based on
+    an older `main`. Merging `main` into the branch and keeping every
+    `router.use(...)` mount resolved it; all tests passed afterwards.
+11. **Render free-tier cold start.** The service sleeps after ~15 minutes and
+    takes about a minute to wake. Hit `/api/health` before a demonstration.
+12. **No plain-text passwords.** Passwords are bcrypt-hashed in the database;
+    the Phase 1 mock password constants are not used by the API.
 
 ## Tests
 
@@ -86,97 +214,7 @@ someone else's game.
 npm test
 ```
 
-The current tests cover the error contract and routing without a database.
-Each member adds tests for their own endpoints.
-
-## Endpoints implemented so far
-
-| Method | Path | Auth | Success | Notes |
-| --- | --- | --- | --- | --- |
-| GET | `/api/health` | no | 200 | Liveness + uptime |
-| GET | `/api/venues` | no | 200 | Optional `?sport=`, `?area=` |
-| GET | `/api/venues/:id` | no | 200 / 404 | Reference data |
-| GET | `/api/games` | no | 200 | Filters `q`, `sport`, `level`, `when`; each game includes `confirmed`, `waiting`, `spotsLeft` |
-| GET | `/api/games/:id` | no | 200 / 404 | Includes roster counts |
-| POST | `/api/games` | yes | 201 | Creates a game for the authenticated organiser; venue determines sport |
-| PATCH | `/api/games/:id` | yes, organiser | 200 | Updates allowed game fields; another user receives 403 |
-| DELETE | `/api/games/:id` | yes, organiser | 204 | Soft-cancels the game; the record is retained |
-
-All failures use the same JSON shape and these codes: 400 validation, 401
-unauthenticated, 403 not allowed, 404 not found, 409 conflict, 500 unexpected.
-
-### Game writes and ownership (Christian Nehman's slice)
-
-`POST /api/games` accepts `{ venueId, level, startsAt, durationMinutes?,
-playersNeeded, costPerPlayer, notes? }`. The organiser and open status are set
-by the server; any client-supplied organiser or status is ignored. The API
-derives the sport from the selected venue and rejects a start time in the past,
-invalid values, or a player limit above venue capacity.
-
-`PATCH /api/games/:id` accepts one or more of the editable fields above. The
-signed-in user must own the game; ownership is checked against the database
-record, never a client-supplied id. The player limit cannot be reduced below
-the confirmed roster. `DELETE /api/games/:id` is the app's cancel action: it
-sets `status` to `cancelled` rather than deleting historical game data.
-
-Both PATCH and DELETE require a valid Bearer token and return 403 for a
-different organiser. Missing games return 404; only open upcoming games can
-be edited, and played games cannot be cancelled.
-
-## Accounts and authentication (Keven Abi Frem's slice)
-
-Files: `src/models/User.js`, `src/middleware/auth.js`, `src/routes/auth.js`,
-`src/routes/me.js`, `src/utils/tokens.js`, `src/utils/validateUser.js`,
-`src/data/users.js`, the users part of `src/scripts/seed.js`, `tests/auth.test.js`.
-
-- **Passwords** are hashed with **bcrypt** (cost 12) before they are stored, in
-  the `passwordHash` field. The field is `select: false`, so it is left out of
-  every query unless login asks for it, and it is stripped from every response.
-- **Login** returns a **JWT** signed with `JWT_SECRET`. It holds only the user's
-  id (`sub`) and expires after **7 days**.
-- **`requireAuth`** (`src/middleware/auth.js`) protects routes. It reads
-  `Authorization: Bearer <token>`, verifies the token, loads the user from the
-  database and sets **`req.user`**. Missing, forged or expired token, or a
-  deleted account → **401**.
-- **401 vs 403.** `requireAuth` only answers *who are you* (401). Whether that
-  user may change a record is decided in the route that owns the record, by
-  loading it and comparing its owner with `req.user._id` (403).
-- **Using it in another route:**
-
-  ```js
-  import { requireAuth } from '../middleware/auth.js'
-  router.post('/', requireAuth, asyncHandler(async (req, res) => {
-    // req.user._id is the signed-in user — never trust an id from req.body
-  }))
-  ```
-
-### Auth endpoints
-
-Every error has the shared shape `{ "status": 400, "message": "…", "details": { "field": "message" } }`.
-
-| Method | Path | Token | Request body | Success | Errors |
-| --- | --- | --- | --- | --- | --- |
-| POST | `/api/auth/register` | no | `{ name, email, password, preferredSports, phone? }` — `email` must end in `@lau.edu`, `password` 8–72 characters, `name` first and last, `preferredSports` an array or comma-separated string | **201** `{ token, user }` | 400 invalid fields (`details` per field) · 409 email already used |
-| POST | `/api/auth/login` | no | `{ email, password }` | **200** `{ token, user }` | 400 missing field · 401 email and password do not match (same message for both) · 429 more than 10 attempts in 15 min |
-| GET | `/api/me` | yes | — | **200** `user` | 401 |
-| PATCH | `/api/me` | yes | any of `{ name, phone, preferredSports }` | **200** `user` | 400 invalid field, or `email`/`password` sent · 401 |
-| DELETE | `/api/me` | yes | — | **204** | 401 · 409 still organising an upcoming game or still in a game/queue |
-| GET | `/api/me/signups` | yes | — | **200** array of `{ _id, status, signedUpAt, queuePosition, game: { _id, sport, level, startsAt, durationMinutes, status, venue { _id, name, area }, organiser { _id, name } } }` | 401 |
-
-`user` is `{ _id, name, email, phone, preferredSports, createdAt }` — never the hash.
-`queuePosition` is `null` for a confirmed place and 1, 2, 3… for a waitlisted one;
-it is computed from arrival order, never stored.
-
-### The `users` collection
-
-| Field | Type | Notes |
-| --- | --- | --- |
-| `_id` | String | `u1`…`u19` for seeded users, `u<ObjectId>` for new accounts |
-| `name` | String | required |
-| `email` | String | required, **unique**, lowercased, must end in `@lau.edu` |
-| `phone` | String | optional |
-| `preferredSports` | [String] | at least one |
-| `passwordHash` | String | bcrypt hash, `select: false` |
-| `createdAt`, `updatedAt` | Date | added by Mongoose |
-
-Relationships: `games.organiserId` → `users._id`, `signups.playerId` → `users._id`.
+17 tests: health, JSON 404, malformed JSON, security headers, oversized body,
+CORS 403, auth/401/expired token, registration validation, login validation,
+signup route aliases with forged tokens, and roster-route mounting. `npm audit`
+reports 0 vulnerabilities.
