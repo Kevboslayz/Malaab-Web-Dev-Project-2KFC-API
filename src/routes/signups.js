@@ -47,11 +47,9 @@ async function cancelAndPromote(gameId, targetSignup) {
   return null
 }
 
-// POST /api/signups/games/:id — Join a game (confirmed or waitlisted)
-router.post(
-  '/games/:id',
-  requireAuth,
-  asyncHandler(async (req, res) => {
+// Shared join handler, mounted at both the canonical path and the path the
+// front-end client uses (/api/games/:id/signups).
+async function joinGame(req, res) {
     const playerId = String(req.user._id)
     const gameId = String(req.params.id)
 
@@ -99,8 +97,9 @@ router.post(
     }
 
     res.status(201).json(responseBody)
-  }),
-)
+}
+
+router.post('/games/:id', requireAuth, asyncHandler(joinGame))
 
 // DELETE /api/signups/games/:id/me — Current player drops out
 router.delete(
@@ -165,6 +164,59 @@ router.delete(
     res.status(200).json({
       cancelled: signup,
       promoted,
+    })
+  }),
+)
+
+// DELETE /api/signups/:id — the path the front-end client uses. Only the
+// signup's owner or the game's organiser may cancel it.
+router.delete(
+  '/:id',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const signup = await Signup.findById(req.params.id)
+    if (!signup || signup.status === 'cancelled') {
+      throw notFound('Signup not found')
+    }
+
+    const game = await Game.findById(signup.gameId)
+    if (!game) throw notFound('Game not found')
+
+    const me = String(req.user._id)
+    if (String(signup.playerId) !== me && String(game.organiserId) !== me) {
+      throw forbidden('Only the player or the organiser can remove this signup')
+    }
+
+    const promoted = await cancelAndPromote(signup.gameId, signup)
+    res.status(200).json({ cancelled: signup, promoted })
+  }),
+)
+
+// The same join/roster operations under /api/games, matching the client.
+export const gameSignupRoutes = Router()
+
+gameSignupRoutes.post('/:id/signups', requireAuth, asyncHandler(joinGame))
+
+// Public roster: positions are derived from arrival order, never stored.
+gameSignupRoutes.get(
+  '/:id/signups',
+  asyncHandler(async (req, res) => {
+    const gameId = String(req.params.id)
+    const game = await Game.findById(gameId).lean()
+    if (!game) throw notFound('Game not found')
+
+    const confirmed = await Signup.find({ gameId, status: 'confirmed' })
+      .sort({ signedUpAt: 1, _id: 1 })
+      .lean()
+    const waitingRaw = await Signup.find({ gameId, status: 'waitlisted' })
+      .sort({ signedUpAt: 1, _id: 1 })
+      .lean()
+    const waiting = waitingRaw.map((entry, index) => ({ ...entry, position: index + 1 }))
+
+    res.status(200).json({
+      confirmed,
+      waiting,
+      spotsLeft: Math.max(0, game.playersNeeded - confirmed.length),
     })
   }),
 )

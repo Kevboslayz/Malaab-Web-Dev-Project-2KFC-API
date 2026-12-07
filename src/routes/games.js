@@ -29,6 +29,7 @@ router.get(
     const filter = { status: 'open' }
     if (req.query.sport) filter.sport = String(req.query.sport)
     if (req.query.level) filter.level = String(req.query.level)
+    if (req.query.venueId) filter.venueId = String(req.query.venueId)
 
     const when = String(req.query.when || '')
     if (when === 'tonight' || when === 'next7' || when === 'weekend') {
