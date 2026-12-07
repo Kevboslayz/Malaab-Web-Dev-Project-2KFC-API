@@ -1,9 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
-import { createApp } from '../src/app.js'
 
+process.env.JWT_SECRET = 'test-secret-only-for-signup-tests'
+const [{ createApp }, { Game }] = await Promise.all([
+  import('../src/app.js'),
+  import('../src/models/Game.js'),
+])
 const app = createApp()
+const originalGameFindById = Game.findById
 
 // These run without a database: authentication is checked before any query.
 const joinPaths = ['/api/signups/games/g1', '/api/games/g1/signups']
@@ -31,8 +36,11 @@ test('DELETE /api/signups/:id without a token is JSON 401', async () => {
 })
 
 test('GET /api/games/:id/signups is mounted (no 404 without a database)', async () => {
-  // With no database the query fails into the error handler (500), but it must
-  // not be a 404 — that would mean the route is not mounted at all.
-  const res = await request(app).get('/api/games/g1/signups')
-  assert.notEqual(res.status, 404)
+  Game.findById = () => ({ lean: async () => null })
+  try {
+    const res = await request(app).get('/api/games/g1/signups').expect(404)
+    assert.equal(res.body.message, 'Game not found')
+  } finally {
+    Game.findById = originalGameFindById
+  }
 })
