@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import mongoose from 'mongoose'
 import { Game } from '../models/Game.js'
+import { Signup } from '../models/Signup.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { notFound } from '../utils/AppError.js'
 import { statsForGames, statsForGame } from '../utils/rosterStats.js'
@@ -28,6 +29,7 @@ router.get(
     const filter = { status: 'open' }
     if (req.query.sport) filter.sport = String(req.query.sport)
     if (req.query.level) filter.level = String(req.query.level)
+    if (req.query.venueId) filter.venueId = String(req.query.venueId)
 
     const when = String(req.query.when || '')
     if (when === 'tonight' || when === 'next7' || when === 'weekend') {
@@ -57,7 +59,7 @@ router.get(
   }),
 )
 
-// GET /api/games/:id — one game with its roster counts.
+// GET /api/games/:id — one game with its roster counts and player lists.
 router.get(
   '/:id',
   asyncHandler(async (req, res) => {
@@ -65,8 +67,29 @@ router.get(
     if (mongoose.models.User) query = query.populate('organiserId', 'name')
     const game = await query.lean()
     if (!game) throw notFound('Game not found')
+
     const stats = await statsForGame(game._id)
-    res.status(200).json(toCard(game, stats))
+
+    let confirmedQuery = Signup.find({ gameId: game._id, status: 'confirmed' }).sort({ signedUpAt: 1, _id: 1 })
+    let waitlistQuery = Signup.find({ gameId: game._id, status: 'waitlisted' }).sort({ signedUpAt: 1, _id: 1 })
+
+    if (mongoose.models.User) {
+      confirmedQuery = confirmedQuery.populate('playerId', 'name')
+      waitlistQuery = waitlistQuery.populate('playerId', 'name')
+    }
+
+    const confirmedRoster = await confirmedQuery.lean()
+    const rawWaitlist = await waitlistQuery.lean()
+    const waitlist = rawWaitlist.map((entry, index) => ({
+      ...entry,
+      position: index + 1,
+    }))
+
+    res.status(200).json({
+      ...toCard(game, stats),
+      confirmedRoster,
+      waitlist,
+    })
   }),
 )
 
