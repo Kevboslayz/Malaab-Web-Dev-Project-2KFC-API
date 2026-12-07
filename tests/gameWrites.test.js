@@ -7,6 +7,7 @@ process.env.NODE_ENV = 'test'
 
 const { createApp } = await import('../src/app.js')
 const { Game } = await import('../src/models/Game.js')
+const { Signup } = await import('../src/models/Signup.js')
 const { User } = await import('../src/models/User.js')
 const { Venue } = await import('../src/models/Venue.js')
 const request = (await import('supertest')).default
@@ -16,6 +17,7 @@ const originalUserFindById = User.findById
 const originalVenueFindById = Venue.findById
 const originalGameCreate = Game.create
 const originalGameFindById = Game.findById
+const originalSignupCreate = Signup.create
 
 const users = {
   u1: { _id: 'u1', name: 'Owner' },
@@ -27,6 +29,7 @@ const venues = {
 }
 const games = new Map()
 const created = []
+const createdSignups = []
 
 function tokenFor(userId) {
   return jwt.sign({ sub: userId }, process.env.JWT_SECRET)
@@ -54,11 +57,16 @@ Game.create = async (fields) => {
   created.push(game)
   return game
 }
+Signup.create = async (fields) => {
+  createdSignups.push(fields)
+  return fields
+}
 after(() => {
   User.findById = originalUserFindById
   Venue.findById = originalVenueFindById
   Game.create = originalGameCreate
   Game.findById = originalGameFindById
+  Signup.create = originalSignupCreate
 })
 
 const validGame = {
@@ -83,6 +91,9 @@ test('creating a game uses the signed-in user and venue sport, not supplied owne
   assert.equal(response.body.status, 'open')
   assert.equal(response.body.venue._id, 'v1')
   assert.equal(created.at(-1)._id.startsWith('g'), true)
+  assert.equal(createdSignups.at(-1).gameId, created.at(-1)._id)
+  assert.equal(createdSignups.at(-1).playerId, 'u1')
+  assert.equal(createdSignups.at(-1).status, 'confirmed')
 })
 
 test('creating a game without a token returns 401', async () => {

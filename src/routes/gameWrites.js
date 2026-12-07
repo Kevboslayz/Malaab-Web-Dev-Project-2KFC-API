@@ -4,6 +4,7 @@ import mongoose from 'mongoose'
 import { requireAuth } from '../middleware/auth.js'
 import { requireGameOwner } from '../middleware/requireGameOwner.js'
 import { Game } from '../models/Game.js'
+import { Signup } from '../models/Signup.js'
 import { Venue } from '../models/Venue.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { badRequest, conflict, notFound } from '../utils/AppError.js'
@@ -146,6 +147,12 @@ router.post(
       organiserId: req.user._id,
       sport: venue.sport,
       status: 'open',
+    })
+    await Signup.create({
+      _id: `s_${randomUUID()}`,
+      gameId: game._id,
+      playerId: req.user._id,
+      status: 'confirmed',
     })
 
     res.status(201).json(await gameResponse(game, venue, req.user))
