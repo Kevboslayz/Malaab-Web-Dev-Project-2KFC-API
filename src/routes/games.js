@@ -69,8 +69,8 @@ router.get(
 
     const stats = await statsForGame(game._id)
 
-    let confirmedQuery = Signup.find({ gameId: game._id, status: 'confirmed' }).sort({ createdAt: 1 })
-    let waitlistQuery = Signup.find({ gameId: game._id, status: 'waitlisted' }).sort({ position: 1, createdAt: 1 })
+    let confirmedQuery = Signup.find({ gameId: game._id, status: 'confirmed' }).sort({ signedUpAt: 1, _id: 1 })
+    let waitlistQuery = Signup.find({ gameId: game._id, status: 'waitlisted' }).sort({ signedUpAt: 1, _id: 1 })
 
     if (mongoose.models.User) {
       confirmedQuery = confirmedQuery.populate('playerId', 'name')
@@ -78,7 +78,11 @@ router.get(
     }
 
     const confirmedRoster = await confirmedQuery.lean()
-    const waitlist = await waitlistQuery.lean()
+    const rawWaitlist = await waitlistQuery.lean()
+    const waitlist = rawWaitlist.map((entry, index) => ({
+      ...entry,
+      position: index + 1,
+    }))
 
     res.status(200).json({
       ...toCard(game, stats),

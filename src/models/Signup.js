@@ -13,12 +13,12 @@ const signupSchema = new mongoose.Schema(
       enum: ['confirmed', 'waitlisted', 'cancelled'],
       default: 'confirmed',
     },
-    position: { type: Number, default: null },
+    signedUpAt: { type: Date, default: Date.now },
   },
   { timestamps: true, versionKey: false },
 )
 
-signupSchema.index({ gameId: 1, status: 1, position: 1 })
+signupSchema.index({ gameId: 1, status: 1, signedUpAt: 1 })
 signupSchema.index({ gameId: 1, playerId: 1 })
 
 export const Signup = mongoose.model('Signup', signupSchema)
