@@ -37,14 +37,15 @@ router.get(
     const range = whenRange(req.query.when)
     if (range) filter.startsAt = range
 
-    let query = Game.find(filter)
-      .populate('venueId', 'name area sport')
+    let query = Game.find(filter).populate('venueId', 'name area sport')
     // Keven's User model is added later; populate only once it exists.
     if (mongoose.models.User) query = query.populate('organiserId', 'name')
     const games = await query.sort({ startsAt: 1 }).lean()
 
     // Text filter needs the populated venue, so apply it after the query.
-    const q = String(req.query.q || '').trim().toLowerCase()
+    const q = String(req.query.q || '')
+      .trim()
+      .toLowerCase()
     const matched = q
       ? games.filter((game) =>
           `${game.venueId?.name || ''} ${game.venueId?.area || ''}`.toLowerCase().includes(q),
@@ -67,8 +68,14 @@ router.get(
 
     const stats = await statsForGame(game._id)
 
-    let confirmedQuery = Signup.find({ gameId: game._id, status: 'confirmed' }).sort({ signedUpAt: 1, _id: 1 })
-    let waitlistQuery = Signup.find({ gameId: game._id, status: 'waitlisted' }).sort({ signedUpAt: 1, _id: 1 })
+    let confirmedQuery = Signup.find({ gameId: game._id, status: 'confirmed' }).sort({
+      signedUpAt: 1,
+      _id: 1,
+    })
+    let waitlistQuery = Signup.find({ gameId: game._id, status: 'waitlisted' }).sort({
+      signedUpAt: 1,
+      _id: 1,
+    })
 
     if (mongoose.models.User) {
       confirmedQuery = confirmedQuery.populate('playerId', 'name')

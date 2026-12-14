@@ -24,7 +24,13 @@ const users = {
   u2: { _id: 'u2', name: 'Other user' },
 }
 const venues = {
-  v1: { _id: 'v1', name: 'Dekwaneh Sports Club', area: 'Dekwaneh', sport: 'Football', maxPlayers: 14 },
+  v1: {
+    _id: 'v1',
+    name: 'Dekwaneh Sports Club',
+    area: 'Dekwaneh',
+    sport: 'Football',
+    maxPlayers: 14,
+  },
   v4: { _id: 'v4', name: 'Padel Point Zalka', area: 'Zalka', sport: 'Padel', maxPlayers: 4 },
 }
 const games = new Map()
@@ -113,7 +119,13 @@ test('venue capacity is enforced by the API', async () => {
 })
 
 test('a different signed-in user cannot update or cancel someone else’s game', async () => {
-  const game = makeGame({ ...validGame, _id: 'g-owned', organiserId: 'u1', sport: 'Football', status: 'open' })
+  const game = makeGame({
+    ...validGame,
+    _id: 'g-owned',
+    organiserId: 'u1',
+    sport: 'Football',
+    status: 'open',
+  })
   games.set(game._id, game)
 
   const update = await request(app)
@@ -134,7 +146,13 @@ test('a different signed-in user cannot update or cancel someone else’s game',
 })
 
 test('the owner can edit allowed fields but cannot transfer or cancel through PATCH', async () => {
-  const game = makeGame({ ...validGame, _id: 'g-edit', organiserId: 'u1', sport: 'Football', status: 'open' })
+  const game = makeGame({
+    ...validGame,
+    _id: 'g-edit',
+    organiserId: 'u1',
+    sport: 'Football',
+    status: 'open',
+  })
   games.set(game._id, game)
 
   const response = await request(app)
@@ -149,7 +167,13 @@ test('the owner can edit allowed fields but cannot transfer or cancel through PA
 })
 
 test('the owner cancels a game with DELETE and it remains as cancelled', async () => {
-  const game = makeGame({ ...validGame, _id: 'g-cancel', organiserId: 'u1', sport: 'Football', status: 'open' })
+  const game = makeGame({
+    ...validGame,
+    _id: 'g-cancel',
+    organiserId: 'u1',
+    sport: 'Football',
+    status: 'open',
+  })
   games.set(game._id, game)
 
   await request(app)

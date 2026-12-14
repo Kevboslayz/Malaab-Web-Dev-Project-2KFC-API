@@ -46,7 +46,10 @@ test('an oversized body is rejected as JSON 413, not an HTML page', async () => 
 })
 
 test('an origin that is not allowed is rejected as JSON 403', async () => {
-  const res = await request(app).get('/api/health').set('Origin', 'https://evil.example').expect(403)
+  const res = await request(app)
+    .get('/api/health')
+    .set('Origin', 'https://evil.example')
+    .expect(403)
   assert.equal(res.body.status, 403)
   assert.match(res.body.message, /Origin not allowed/)
 })

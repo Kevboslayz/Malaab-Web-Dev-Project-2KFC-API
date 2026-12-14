@@ -60,7 +60,8 @@ export function createApp() {
       limit: 300,
       standardHeaders: 'draft-7',
       legacyHeaders: false,
-      handler: (_req, _res, next) => next(new AppError(429, 'Too many requests. Try again shortly.')),
+      handler: (_req, _res, next) =>
+        next(new AppError(429, 'Too many requests. Try again shortly.')),
     }),
   )
 

@@ -35,7 +35,9 @@ export function validateProfile({ name, phone, preferredSports }, { partial = fa
 export function validateRegistration(body) {
   const errors = validateProfile(body)
 
-  const email = String(body.email ?? '').trim().toLowerCase()
+  const email = String(body.email ?? '')
+    .trim()
+    .toLowerCase()
   if (!email) errors.email = 'Enter your university email.'
   else if (!EMAIL.test(email)) errors.email = 'Use your @lau.edu address.'
 

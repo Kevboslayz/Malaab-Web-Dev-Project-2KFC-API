@@ -9,7 +9,11 @@ function normalise(err) {
   if (err instanceof AppError) return err
 
   if (err instanceof mongoose.Error.ValidationError) {
-    return new AppError(400, 'Validation failed', Object.values(err.errors).map((e) => e.message))
+    return new AppError(
+      400,
+      'Validation failed',
+      Object.values(err.errors).map((e) => e.message),
+    )
   }
   if (err instanceof mongoose.Error.CastError) {
     return new AppError(400, `Invalid value for ${err.path}`)

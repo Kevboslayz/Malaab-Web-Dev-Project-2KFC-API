@@ -23,8 +23,14 @@ test('GET /api/me with a forged token is a JSON 401', async () => {
 })
 
 test('GET /api/me with an expired token says so', async () => {
-  const expired = jwt.sign({ sub: 'u1', exp: Math.floor(Date.now() / 1000) - 60 }, process.env.JWT_SECRET)
-  const res = await request(app).get('/api/me').set('Authorization', `Bearer ${expired}`).expect(401)
+  const expired = jwt.sign(
+    { sub: 'u1', exp: Math.floor(Date.now() / 1000) - 60 },
+    process.env.JWT_SECRET,
+  )
+  const res = await request(app)
+    .get('/api/me')
+    .set('Authorization', `Bearer ${expired}`)
+    .expect(401)
   assert.match(res.body.message, /expired/)
 })
 

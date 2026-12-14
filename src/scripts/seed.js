@@ -30,7 +30,11 @@ async function seed() {
   const passwordHash = await bcrypt.hash(process.env.SEED_PASSWORD || 'malaab2026', 12)
   const users = await User.bulkWrite(
     seedUsers.map((user) => ({
-      updateOne: { filter: { _id: user._id }, update: { $set: { ...user, passwordHash } }, upsert: true },
+      updateOne: {
+        filter: { _id: user._id },
+        update: { $set: { ...user, passwordHash } },
+        upsert: true,
+      },
     })),
   )
 

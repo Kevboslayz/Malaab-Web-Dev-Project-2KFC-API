@@ -43,7 +43,8 @@ router.patch(
     const update = {}
     if (body.name !== undefined) update.name = String(body.name).trim()
     if (body.phone !== undefined) update.phone = String(body.phone).trim()
-    if (body.preferredSports !== undefined) update.preferredSports = cleanSports(body.preferredSports)
+    if (body.preferredSports !== undefined)
+      update.preferredSports = cleanSports(body.preferredSports)
 
     // Update, then read back the saved version to return it.
     await User.updateOne({ _id: req.user._id }, update, { runValidators: true })
@@ -59,7 +60,11 @@ router.delete(
   asyncHandler(async (req, res) => {
     const me = req.user._id
 
-    const organising = await Game.exists({ organiserId: me, status: 'open', startsAt: { $gte: new Date() } })
+    const organising = await Game.exists({
+      organiserId: me,
+      status: 'open',
+      startsAt: { $gte: new Date() },
+    })
     if (organising) {
       throw conflict('Cancel the games you organise before closing your account')
     }
@@ -121,7 +126,8 @@ router.get(
             durationMinutes: game.durationMinutes,
             status: game.status,
             venue: game.venueId && typeof game.venueId === 'object' ? game.venueId : null,
-            organiser: game.organiserId && typeof game.organiserId === 'object' ? game.organiserId : null,
+            organiser:
+              game.organiserId && typeof game.organiserId === 'object' ? game.organiserId : null,
           },
         }
       }),

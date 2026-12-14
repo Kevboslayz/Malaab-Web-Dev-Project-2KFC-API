@@ -50,53 +50,53 @@ async function cancelAndPromote(gameId, targetSignup) {
 // Shared join handler, mounted at both the canonical path and the path the
 // front-end client uses (/api/games/:id/signups).
 async function joinGame(req, res) {
-    const playerId = String(req.user._id)
-    const gameId = String(req.params.id)
+  const playerId = String(req.user._id)
+  const gameId = String(req.params.id)
 
-    const game = await Game.findById(gameId)
-    if (!game) {
-      throw notFound('Game not found')
-    }
+  const game = await Game.findById(gameId)
+  if (!game) {
+    throw notFound('Game not found')
+  }
 
-    if (game.status !== 'open') {
-      throw badRequest('This game is no longer open for signups')
-    }
+  if (game.status !== 'open') {
+    throw badRequest('This game is no longer open for signups')
+  }
 
-    // Prevent duplicate active signups for the same game
-    const existing = await Signup.findOne({
-      gameId,
-      playerId,
-      status: { $in: ['confirmed', 'waitlisted'] },
-    })
-    if (existing) {
-      throw conflict('You are already signed up for this game')
-    }
+  // Prevent duplicate active signups for the same game
+  const existing = await Signup.findOne({
+    gameId,
+    playerId,
+    status: { $in: ['confirmed', 'waitlisted'] },
+  })
+  if (existing) {
+    throw conflict('You are already signed up for this game')
+  }
 
-    const confirmedCount = await Signup.countDocuments({
-      gameId,
-      status: 'confirmed',
-    })
+  const confirmedCount = await Signup.countDocuments({
+    gameId,
+    status: 'confirmed',
+  })
 
-    const status = confirmedCount >= game.playersNeeded ? 'waitlisted' : 'confirmed'
+  const status = confirmedCount >= game.playersNeeded ? 'waitlisted' : 'confirmed'
 
-    const signup = await Signup.create({
-      _id: `s_${crypto.randomUUID().slice(0, 8)}`,
-      gameId,
-      playerId,
-      status,
-      signedUpAt: new Date(),
-    })
+  const signup = await Signup.create({
+    _id: `s_${crypto.randomUUID().slice(0, 8)}`,
+    gameId,
+    playerId,
+    status,
+    signedUpAt: new Date(),
+  })
 
-    const responseBody = signup.toObject()
-    if (status === 'waitlisted') {
-      const waitlist = await getOrderedWaitlist(gameId)
-      const entry = waitlist.find((item) => item._id === signup._id)
-      responseBody.position = entry ? entry.position : waitlist.length
-    } else {
-      responseBody.position = null
-    }
+  const responseBody = signup.toObject()
+  if (status === 'waitlisted') {
+    const waitlist = await getOrderedWaitlist(gameId)
+    const entry = waitlist.find((item) => item._id === signup._id)
+    responseBody.position = entry ? entry.position : waitlist.length
+  } else {
+    responseBody.position = null
+  }
 
-    res.status(201).json(responseBody)
+  res.status(201).json(responseBody)
 }
 
 router.post('/games/:id', requireAuth, asyncHandler(joinGame))

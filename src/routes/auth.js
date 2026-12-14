@@ -41,7 +41,9 @@ router.post(
 
     const email = String(body.email).trim().toLowerCase()
     if (await User.exists({ email })) {
-      throw conflict('An account already uses this address', { email: 'An account already uses this address. Sign in instead.' })
+      throw conflict('An account already uses this address', {
+        email: 'An account already uses this address. Sign in instead.',
+      })
     }
 
     // Hash first; the plain password is never stored or logged.
@@ -69,7 +71,9 @@ router.post(
   '/login',
   loginLimiter,
   asyncHandler(async (req, res) => {
-    const email = String(req.body?.email ?? '').trim().toLowerCase()
+    const email = String(req.body?.email ?? '')
+      .trim()
+      .toLowerCase()
     const password = req.body?.password
     if (!email || typeof password !== 'string' || !password) {
       throw badRequest('Enter your email and password')

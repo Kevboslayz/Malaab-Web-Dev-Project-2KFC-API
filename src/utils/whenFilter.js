@@ -4,7 +4,9 @@
 // Accepts both the API values (tonight, weekend, next7) and the labels the
 // front end shows (Tonight, Weekend, Next 7 days), in any case.
 export function whenRange(when, now = new Date()) {
-  const key = String(when || '').trim().toLowerCase()
+  const key = String(when || '')
+    .trim()
+    .toLowerCase()
   if (!key) return null
 
   if (key === 'tonight') {

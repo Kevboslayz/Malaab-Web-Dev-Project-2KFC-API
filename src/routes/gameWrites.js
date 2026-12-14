@@ -44,15 +44,20 @@ function parseGameFields(body, { partial = false } = {}) {
       throw badRequest('Choose a valid start time', { startsAt: 'Enter a valid date and time.' })
     }
     if (startsAt.getTime() <= Date.now()) {
-      throw badRequest('The game must start in the future', { startsAt: 'Choose a future date and time.' })
+      throw badRequest('The game must start in the future', {
+        startsAt: 'Choose a future date and time.',
+      })
     }
     fields.startsAt = startsAt
   }
 
   if (Object.hasOwn(body, 'durationMinutes') || (!partial && body.durationMinutes === undefined)) {
-    const duration = body.durationMinutes === undefined && !partial ? 90 : Number(body.durationMinutes)
+    const duration =
+      body.durationMinutes === undefined && !partial ? 90 : Number(body.durationMinutes)
     if (!Number.isInteger(duration) || duration < 1) {
-      throw badRequest('Enter a valid game duration', { durationMinutes: 'Enter a positive number of minutes.' })
+      throw badRequest('Enter a valid game duration', {
+        durationMinutes: 'Enter a positive number of minutes.',
+      })
     }
     fields.durationMinutes = duration
   }
@@ -60,14 +65,21 @@ function parseGameFields(body, { partial = false } = {}) {
   if (!partial || Object.hasOwn(body, 'playersNeeded')) {
     const players = Number(body.playersNeeded)
     if (!Number.isInteger(players) || players < 1) {
-      throw badRequest('Enter a valid player count', { playersNeeded: 'Enter at least one player.' })
+      throw badRequest('Enter a valid player count', {
+        playersNeeded: 'Enter at least one player.',
+      })
     }
     fields.playersNeeded = players
   }
 
   if (!partial || Object.hasOwn(body, 'costPerPlayer')) {
     const cost = Number(body.costPerPlayer)
-    if (body.costPerPlayer === null || body.costPerPlayer === '' || !Number.isFinite(cost) || cost < 0) {
+    if (
+      body.costPerPlayer === null ||
+      body.costPerPlayer === '' ||
+      !Number.isFinite(cost) ||
+      cost < 0
+    ) {
       throw badRequest('Enter a valid cost', { costPerPlayer: 'Enter a cost of zero or more.' })
     }
     fields.costPerPlayer = cost
@@ -123,9 +135,7 @@ async function gameResponse(game, venue, organiser) {
       area: venue.area,
       sport: venue.sport,
     },
-    organiser: organiser
-      ? { _id: organiser._id, name: organiser.name }
-      : null,
+    organiser: organiser ? { _id: organiser._id, name: organiser.name } : null,
     confirmed: stats.confirmed,
     waiting: stats.waiting,
     spotsLeft: Math.max(0, fields.playersNeeded - stats.confirmed),

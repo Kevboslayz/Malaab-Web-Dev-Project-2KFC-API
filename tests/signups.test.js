@@ -21,11 +21,7 @@ for (const path of joinPaths) {
   })
 
   test(`POST ${path} with a raw id as token is JSON 401`, async () => {
-    const res = await request(app)
-      .post(path)
-      .set('Authorization', 'Bearer u2')
-      .send({})
-      .expect(401)
+    const res = await request(app).post(path).set('Authorization', 'Bearer u2').send({}).expect(401)
     assert.equal(res.body.status, 401)
   })
 }
