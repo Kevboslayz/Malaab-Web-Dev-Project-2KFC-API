@@ -5,6 +5,7 @@ import { Signup } from '../models/Signup.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { notFound } from '../utils/AppError.js'
 import { statsForGames, statsForGame } from '../utils/rosterStats.js'
+import { whenRange } from '../utils/whenFilter.js'
 
 const router = Router()
 
@@ -31,14 +32,10 @@ router.get(
     if (req.query.level) filter.level = String(req.query.level)
     if (req.query.venueId) filter.venueId = String(req.query.venueId)
 
-    const when = String(req.query.when || '')
-    if (when === 'tonight' || when === 'next7' || when === 'weekend') {
-      const now = new Date()
-      const end = new Date(now)
-      end.setDate(end.getDate() + (when === 'tonight' ? 1 : 7))
-      end.setHours(23, 59, 59, 999)
-      filter.startsAt = { $gte: now, $lte: end }
-    }
+    // tonight = today from 17:00, weekend = the coming Sat/Sun,
+    // next7 = now to 7 days ahead. See src/utils/whenFilter.js.
+    const range = whenRange(req.query.when)
+    if (range) filter.startsAt = range
 
     let query = Game.find(filter)
       .populate('venueId', 'name area sport')
